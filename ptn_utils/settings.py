@@ -17,7 +17,7 @@ class BotSettings:
     def __init_subclass__(cls, file_path: Path | None = None, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         # None means "resolve at instantiation time via _default_file_path()"
-        cls._file_path = file_path  # type: ignore[assignment]
+        cls._file_path = file_path  # ty: ignore[invalid-assignment]
 
         fields: dict[str, Any] = {}
         for name in cls.__annotations__:
