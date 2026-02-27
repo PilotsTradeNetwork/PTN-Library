@@ -43,21 +43,17 @@ class GetOrFetch:
             return None
 
     @overload
-    async def channel(self, channel_id: int) -> GuildChannel | Thread | None:
-        ...
+    async def channel(self, channel_id: int) -> GuildChannel | Thread | None: ...
 
     @overload
     async def channel(
         self, channel_id: int, *, channel_type: TypeForm[ChannelType] | Sequence[TypeForm[ChannelType]]
-    ) -> ChannelType | None:
-        ...
+    ) -> ChannelType | None: ...
 
-    async def channel(self,channel_id: int,
-        *,
-        channel_type: TypeForm[ChannelType] | Sequence[TypeForm[ChannelType]] | None = None,
+    async def channel(
+        self, channel_id: int, *, channel_type: TypeForm[ChannelType] | Sequence[TypeForm[ChannelType]] | None = None
     ) -> GuildChannel | Thread | None:
-        """Fetch a channel or thread from the guild.
-        """
+        """Fetch a channel or thread from the guild."""
         guild = await self.guild(self.guild_id)
         if not guild:
             logger.error(f"Guild with ID {self.guild_id} not found when trying to fetch channel with ID {channel_id}")

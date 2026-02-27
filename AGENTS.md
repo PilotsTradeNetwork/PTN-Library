@@ -166,6 +166,7 @@ A base class for runtime-mutable settings persisted to a TOML file. Consumer bot
 from pathlib import Path
 from ptn_utils.settings import BotSettings
 
+
 class Settings(BotSettings, file_path=Path("/data/settings/settings.toml")):
     wmm_autostart: bool = False
     commandid_stock: int | None = None

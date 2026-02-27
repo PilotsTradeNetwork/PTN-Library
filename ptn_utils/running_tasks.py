@@ -118,7 +118,7 @@ def _notify_late_stop(done: asyncio.Task[Any], task: _OngoingTask, stopped_by: U
         return
     logger.info(f"Task {task.label} (#{task.id}) stopped after exceeding the cancellation timeout")
     notify = asyncio.create_task(_notify_stopped(task, stopped_by))
-    _late_notify_tasks.add(notify) # Keep referance so it isnt garbage collected
+    _late_notify_tasks.add(notify)  # Keep referance so it isnt garbage collected
     notify.add_done_callback(_late_notify_tasks.discard)
 
 
