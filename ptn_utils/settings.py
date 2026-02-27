@@ -39,7 +39,7 @@ class BotSettings:
 
     def read(self) -> None:
         try:
-            with open(self._file_path, "rb") as f:
+            with self._file_path.open("rb") as f:
                 data = tomllib.load(f)
         except FileNotFoundError:
             if self._migrate_legacy_file():
@@ -66,7 +66,7 @@ class BotSettings:
                 payload[key] = val
 
         self._file_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self._file_path, "wb") as f:
+        with self._file_path.open("wb") as f:
             tomli_w.dump(payload, f)
         logger.debug(f"Settings written to {self._file_path}: {payload}")
 
@@ -76,7 +76,7 @@ class BotSettings:
         except FileNotFoundError:
             return f"Settings file not found at {self._file_path}"
 
-    def _coerce_value(self, name: str, value: Any) -> Any:
+    def _coerce_value(self, name: str, value: Any) -> Any:  # noqa: C901, PLR0911, PLR0912
         annotations = {}
         for cls in type(self).__mro__:
             if "__annotations__" in cls.__dict__:
@@ -117,14 +117,13 @@ class BotSettings:
             return value
 
         # Plain types — coerce strings (e.g. from legacy .txt migration)
-        if isinstance(value, str):
-            if origin is None:
-                if annotation is bool:
-                    return value.lower() not in ("false", "0", "no", "")
-                if annotation is int:
-                    return int(value)
-                if annotation is float:
-                    return float(value)
+        if isinstance(value, str) and origin is None:
+            if annotation is bool:
+                return value.lower() not in ("false", "0", "no", "")
+            if annotation is int:
+                return int(value)
+            if annotation is float:
+                return float(value)
         return value
 
     def _migrate_legacy_file(self) -> bool:
@@ -177,9 +176,9 @@ class BotSettings:
     def _parse_legacy_txt(self, path: Path) -> dict[str, Any]:
         """Parse a key = value legacy settings file. Values are coerced via annotations."""
         data: dict[str, Any] = {}
-        with open(path) as f:
-            for line in f:
-                line = line.strip()
+        with path.open() as f:
+            for raw_line in f:
+                line = raw_line.strip()
                 if not line or "=" not in line:
                     continue
                 key, _, raw_value = line.partition("=")
@@ -202,5 +201,5 @@ def _default_file_path() -> Path:
       1. DATA_DIR environment variable
       2. <cwd>/ptn/data  (mirrors the fallback in global_constants)
     """
-    data_dir = os.getenv("DATA_DIR", os.path.join(os.getcwd(), "ptn", "data"))
+    data_dir = os.getenv("DATA_DIR", str(Path.cwd() / "ptn" / "data"))
     return Path(data_dir) / "settings" / "settings.toml"

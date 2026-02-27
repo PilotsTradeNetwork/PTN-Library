@@ -11,7 +11,7 @@ from discord.ext.commands.errors import CommandInvokeError as ext_CommandInvokeE
 from discord.ext.commands.errors import CommandNotFound as ext_CommandNotFound
 from discord.ext.commands.errors import HybridCommandError
 
-from ptn_utils.classes.ErrorClasses import (
+from ptn_utils.classes.error_classes import (
     AsyncioTimeoutError,
     BackgroundError,
     CommandChannelError,

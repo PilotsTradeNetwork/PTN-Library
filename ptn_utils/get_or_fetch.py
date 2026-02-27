@@ -1,16 +1,17 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
 from types import UnionType
 from typing import TYPE_CHECKING, Any, TypeVar, Union, get_args, get_origin, overload
 
 from discord import Emoji, Guild, GuildSticker, Member, Role, Thread, User
 from discord.abc import GuildChannel
-from discord.ext import commands
 
 from ptn_utils.logger.logger import get_logger
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from discord.ext import commands
     from typing_extensions import TypeForm  # pyright: ignore[reportMissingModuleSource]
 
 logger = get_logger("ptn_utils.get_or_fetch")

@@ -2,7 +2,7 @@ from discord import CategoryChannel, Interaction, Member, Role
 from discord.abc import GuildChannel
 from discord.app_commands import NoPrivateMessage, check
 
-from ptn_utils.classes.ErrorClasses import CommandChannelError, CommandRoleError
+from ptn_utils.classes.error_classes import CommandChannelError, CommandRoleError
 from ptn_utils.get_or_fetch import GetOrFetch
 from ptn_utils.global_constants import (
     CAT_CT,
@@ -41,7 +41,7 @@ class Checks:
             """Check if the channel the command was run from matches any permitted channels for that command"""
 
             if interaction.guild is None:
-                raise NoPrivateMessage()
+                raise NoPrivateMessage
 
             assert isinstance(interaction.channel, GuildChannel)
             logger.debug(
