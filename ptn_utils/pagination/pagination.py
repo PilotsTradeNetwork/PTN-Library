@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from types import CoroutineType
-from typing import Any, Callable, override
+from typing import Any, override
 
 from discord import AllowedMentions, ButtonStyle, Interaction, Member, Message
 from discord.ui import ActionRow, Button, Container, LayoutView, Section, TextDisplay
