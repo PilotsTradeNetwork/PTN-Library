@@ -206,10 +206,10 @@ Ephemeral only applies to interactions, replies to text commands are always publ
 
 ## ErrorClasses
 
-`ptn_utils.classes.ErrorClasses` provides the custom exception hierarchy used across all PTN bots.
+`ptn_utils.classes.error_classes` provides the custom exception hierarchy used across all PTN bots.
 
 ```python
-from ptn_utils.classes.ErrorClasses import (
+from ptn_utils.classes.error_classes import (
     CustomError,  # Show a custom message to the user; isprivate controls ephemeral
     GenericError,  # Show the exception text publicly
     SilentError,  # Swallow silently — no user message

@@ -31,17 +31,25 @@ PTN-Library (`ptn-utils`) is a shared Python library consumed by multiple PTN Di
 - **Build backend:** `setuptools.build_meta`
 - **Published to:** Not PyPI. Installed by consumer bots via a git source, e.g. `{ git = "https://github.com/PilotsTradeNetwork/PTN-Library.git", rev = "1.1.0" }`.
 - **CI/CD:** None. There is no `.github/` directory, no Actions workflow, and no CI pipeline of any kind.
-- **Linting/formatting:** No `ruff`, `pyright`, or `pre-commit` configuration exists in this repository. There are no pre-commit hooks.
+- **Linting/formatting:** `ruff` (lint + format), configured in `pyproject.toml`. There are no pre-commit hooks.
+- **Type checking:** `ty` is the primary checker and must pass. `basedpyright` is configured but informational only, it has many known errors.
 - **Tests:** None. There is no test suite and `pytest` is not a dependency. Do not attempt to run tests.
 
 ---
 
-## No Build or Validation Steps
+## Validation
 
-Because there is no CI, no linter config, and no test suite, there is nothing to "run" to validate changes. The only validation is:
+There is no CI and no test suite, so run these before submitting changes. All must pass:
 
-1. **Import check** — the library must be importable without errors.
-2. **Consumer bots** — changes are validated when a consumer bot (e.g. MissionAlertBot) installs the library and runs.
+```sh
+ruff format .
+ruff check .
+ty check
+```
+
+Prefer fixing violations over suppressing them. Where a suppression is needed, use a targeted `# noqa: <rule>` or `# ty: ignore[<rule>]`.
+
+Beyond that, changes are validated when a consumer bot (e.g. MissionAlertBot) installs the library and runs.
 
 If you want to verify a change doesn't break imports, you can do:
 
@@ -107,10 +115,10 @@ PTN-Library/
     ├── logger/
     │   ├── __init__.py
     │   ├── logger.py                     # Loguru setup, get_logger(), Logger cog, log level command
-    │   └── InterceptHandler.py           # stdlib logging → loguru bridge
+    │   └── intercept_handler.py          # stdlib logging → loguru bridge
     ├── classes/
     │   ├── __init__.py
-    │   └── ErrorClasses.py               # Custom exception classes
+    │   └── error_classes.py              # Custom exception classes
     ├── enums/
     │   ├── __init__.py
     │   └── booze_enums.py                # CruiseSystemState enum
