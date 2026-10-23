@@ -1,10 +1,11 @@
 from typing import Any
 
-from discord import DiscordException, Embed, Interaction, TextChannel, Thread
-from discord.app_commands import AppCommandError
+from discord import DiscordException, Embed, Interaction
+from discord.abc import Messageable
+from discord.app_commands import AppCommandError, CheckFailure
 from discord.app_commands.errors import CommandInvokeError as app_CommandInvokeError
 from discord.ext.commands.errors import CommandInvokeError as ext_CommandInvokeError
-from discord.ext.commands import Context, CommandError
+from discord.ext.commands import Context
 from ptn_utils.get_or_fetch import GetOrFetch
 from ptn_utils.global_constants import CHANNEL_BOTSPAM, EMBED_COLOUR_ERROR, EMBED_COLOUR_WARNING
 from ptn_utils.logger.logger import get_logger
@@ -20,6 +21,41 @@ from ptn_utils.classes.ErrorClasses import (
 
 logger = get_logger("ptn_utils.helpers.ErrorHandler")
 
+# Errors we raise on purpose to show the user a message. Logged without a traceback unless they wrap a cause.
+EXPECTED_ERRORS = (CustomError, GenericError, AsyncioTimeoutError, SilentError, BackgroundError)
+
+
+def unwrap_error(error: BaseException) -> BaseException:
+    """discord.py wraps exceptions raised inside commands; return the original so our custom errors are recognised."""
+    if isinstance(error, (app_CommandInvokeError, ext_CommandInvokeError)):
+        return error.original
+    return error
+
+
+def traceback_for(error: BaseException) -> BaseException | None:
+    """Return the exception to log a traceback for, or None for plain user-facing errors.
+
+    Expected errors raised on their own (validation messages etc.) and permission/channel check failures are logged
+    without a traceback. If an expected error wraps an underlying exception (`raise CustomError(...) from e`), the
+    traceback is logged, including the cause.
+    """
+    if isinstance(error, CheckFailure):
+        return None
+    if isinstance(error, EXPECTED_ERRORS) and error.__cause__ is None:
+        return None
+    return error
+
+
+async def send_error_embed(ctx: Interaction | Context[Any], embed: Embed, ephemeral: bool = True) -> None:
+    """Reply to an interaction (responding or following up as appropriate) or a text command context."""
+    if isinstance(ctx, Interaction):
+        if ctx.response.is_done():
+            await ctx.followup.send(embed=embed, ephemeral=ephemeral)
+        else:
+            await ctx.response.send_message(embed=embed, ephemeral=ephemeral)
+    else:
+        await ctx.send(embed=embed)
+
 
 """
 A primitive global error handler for all app commands (slash & ctx menus)
@@ -34,165 +70,108 @@ class ErrorHandler:
     def __init__(self, get_or_fetch: GetOrFetch):
         self.get_or_fetch = get_or_fetch
 
-    async def on_generic_error(self, ctx: Interaction | Context[Any], error: CommandError):
-        """An error handler for our custom errors"""
+    async def _report_to_botspam(self, description: str, colour: int = EMBED_COLOUR_ERROR) -> None:
+        try:
+            spamchannel = await self.get_or_fetch.channel(CHANNEL_BOTSPAM)
+            if not isinstance(spamchannel, Messageable):
+                logger.error(f"Bot spam channel {CHANNEL_BOTSPAM} not found or not messageable")
+                return
+            await spamchannel.send(embed=Embed(description=description, color=colour))
+        except DiscordException:
+            logger.exception("Failed to report error to bot spam channel")
 
-        async def send_reply(ctx: Interaction | Context[Any], embed: Embed, isprivate: bool):
-            is_interaction = isinstance(ctx, Interaction)
-            try:
-                if is_interaction:
-                    try:
-                        await ctx.response.send_message(embed=embed, ephemeral=isprivate)
-                    except DiscordException:
-                        await ctx.followup.send(embed=embed, ephemeral=isprivate)
-                else:
-                    await ctx.channel.send(embed=embed)
-            except DiscordException as e:
-                logger.exception(e)
+    async def on_generic_error(self, ctx: Interaction | Context[Any], error: BaseException) -> None:
+        """An error handler for our custom errors. Also registered as the text command error listener."""
+        err = unwrap_error(error)
 
-        if isinstance(error, ext_CommandInvokeError):
-            err = error.original
+        command_name = ctx.command.name if ctx.command else None
+        channel_id = ctx.channel.id if ctx.channel else None
+        user_id = ctx.user.id if isinstance(ctx, Interaction) else ctx.author.id
+
+        logger.opt(exception=traceback_for(err)).error(
+            f"Error from `{command_name}` in <#{channel_id}> called by <@{user_id}>: {err}"
+        )
+
+        if isinstance(err, SilentError):
+            emoji = "🤫 SilentError"
+        elif isinstance(err, AsyncioTimeoutError):
+            emoji = "⏲ TimeoutError"
         else:
-            err = error
+            emoji = "❌ Error"
+        await self._report_to_botspam(
+            f"{emoji} from `{command_name}` in <#{channel_id}> called by <@{user_id}>: ```{err}```"
+        )
 
         try:
-            if isinstance(err, SilentError):
-                emoji = "🤫 SilentError"
+            if isinstance(err, GenericError):
+                await send_error_embed(ctx, Embed(description=f"❌ {err}", color=EMBED_COLOUR_ERROR), ephemeral=False)
+
+            # this class receives custom error messages and displays either privately or publicly
+            elif isinstance(err, CustomError):
+                embed = Embed(description=f"❌ {err.message}", color=EMBED_COLOUR_ERROR)
+                await send_error_embed(ctx, embed, ephemeral=err.isprivate)
+
             elif isinstance(err, AsyncioTimeoutError):
-                emoji = "⏲ TimeoutError"
+                embed = Embed(description=f"❌⏲ {err.message}", color=EMBED_COLOUR_ERROR)
+                await send_error_embed(ctx, embed, ephemeral=err.isprivate)
+
+            elif isinstance(err, SilentError):
+                logger.info("🤫 SilentError called - error was not reported to user.")
+
             else:
-                emoji = "❌ Error"
+                logger.error(f"❌ Error {err} was not caught by on_generic_error")
 
-            spamchannel = await self.get_or_fetch.channel(CHANNEL_BOTSPAM)
+        except DiscordException:
+            logger.exception("Failed to send error message to user")
 
-            assert isinstance(spamchannel, (TextChannel, Thread))
-            assert ctx.command is not None
-            assert ctx.channel is not None
-
-            user_id = ctx.user.id if isinstance(ctx, Interaction) else ctx.author.id
-            spam_embed = Embed(
-                description=f"{emoji} from `{ctx.command.name}` in <#{ctx.channel.id}> called by <@{user_id}>: ```{err}```",
-                color=EMBED_COLOUR_ERROR,
-            )
-            await spamchannel.send(embed=spam_embed)
-
-        except DiscordException as e:
-            logger.error(e)
-
-        if isinstance(err, GenericError):
-            logger.error(f"❌ Generic error raised: {err}")
-            embed = Embed(description=f"❌ {err}", color=EMBED_COLOUR_ERROR)
-
-            await send_reply(ctx, embed, False)
-
-        # this class receives custom error messages and displays either privately or publicly
-        elif isinstance(err, CustomError):
-            message = err.message
-            logger.error(f"❌ Raised CustomError from {err} with message {message}")
-            embed = Embed(description=f"❌ {message}", color=EMBED_COLOUR_ERROR)
-
-            await send_reply(ctx, embed, err.isprivate)
-
-        elif isinstance(err, AsyncioTimeoutError):
-            message = err.message
-            logger.error(f"⏲ TimeoutError raised: {err}")
-            embed = Embed(description=f"❌⏲ {message}", color=EMBED_COLOUR_ERROR)
-            await send_reply(ctx, embed, err.isprivate)
-
-        elif isinstance(err, SilentError):
-            logger.info("🤫 SilentError called - error was not reported to user.")
-
-        else:
-            logger.error(f"❌ Error {err} was not caught by on_generic_error")
-
-    async def on_app_command_error(self, interaction: Interaction, error: AppCommandError):
+    async def on_app_command_error(self, interaction: Interaction, error: AppCommandError) -> None:
         """An error handler for discord.py errors"""
-        assert interaction.command is not None
-        assert isinstance(interaction.channel, (TextChannel, Thread))
+        err = unwrap_error(error)
 
-        if isinstance(error, app_CommandInvokeError):
-            err = error.original
-        else:
-            err = error
-
-        logger.error(
-            f"❌ Error from {interaction.command.name} in {interaction.channel.name} called by {interaction.user.display_name}: {err}"
+        command_name = interaction.command.name if interaction.command else None
+        channel_name = getattr(interaction.channel, "name", None)
+        logger.opt(exception=traceback_for(err)).error(
+            f"❌ Error from {command_name} in {channel_name} called by {interaction.user.display_name}: {err}"
         )
 
         try:
             if isinstance(err, CommandChannelError):
-                logger.debug("Channel check error raised")
-                formatted_channel_list = err.formatted_channel_list
-
                 embed = Embed(
-                    description=f"Sorry, you can only run this command out of: {formatted_channel_list}",
+                    description=f"Sorry, you can only run this command out of: {err.formatted_channel_list}",
                     color=EMBED_COLOUR_ERROR,
                 )
-                try:
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-                except DiscordException:
-                    await interaction.followup.send(embed=embed, ephemeral=True)
+                await send_error_embed(interaction, embed)
 
             elif isinstance(err, CommandRoleError):
-                logger.debug("Role check error raised")
-                permitted_roles = err.permitted_role_id
-                formatted_role_list = err.formatted_role_list
-                if len(permitted_roles) > 1:
-                    embed = Embed(
-                        description=f"**Permission denied**: You need one of the following roles to use this command:\n{formatted_role_list}",
-                        color=EMBED_COLOUR_ERROR,
-                    )
+                if len(err.permitted_role_id) > 1:
+                    description = f"**Permission denied**: You need one of the following roles to use this command:\n{err.formatted_role_list}"
                 else:
-                    embed = Embed(
-                        description=f"**Permission denied**: You need the following role to use this command:\n{formatted_role_list}",
-                        color=EMBED_COLOUR_ERROR,
-                    )
-                try:
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-                except DiscordException:
-                    await interaction.followup.send(embed=embed, ephemeral=True)
+                    description = f"**Permission denied**: You need the following role to use this command:\n{err.formatted_role_list}"
+                await send_error_embed(interaction, Embed(description=description, color=EMBED_COLOUR_ERROR))
 
+            # public messages are used for CCO commands
             elif isinstance(err, CustomError):
-                message = err.message
-                isprivate = err.isprivate
-                logger.error(f"Raised CustomError from {err} with message {message}")
-                embed = Embed(description=f"❌ {message}", color=EMBED_COLOUR_ERROR)
-                if isprivate:  # message should be ephemeral
-                    try:
-                        await interaction.response.send_message(embed=embed, ephemeral=True)
-                    except DiscordException:
-                        await interaction.followup.send(embed=embed, ephemeral=True)
-                else:  # message should be public - use for CCO commands
-                    try:
-                        await interaction.response.send_message(embed=embed)
-                    except DiscordException:
-                        await interaction.followup.send(embed=embed)
+                embed = Embed(description=f"❌ {err.message}", color=EMBED_COLOUR_ERROR)
+                await send_error_embed(interaction, embed, ephemeral=err.isprivate)
 
             elif isinstance(err, GenericError):
-                logger.error(f"Generic error raised: {err}")
-                embed = Embed(description=f"❌ {err}", color=EMBED_COLOUR_ERROR)
-                try:
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-                except DiscordException:
-                    await interaction.followup.send(embed=embed, ephemeral=True)
+                await send_error_embed(interaction, Embed(description=f"❌ {err}", color=EMBED_COLOUR_ERROR))
+
+            elif isinstance(err, AsyncioTimeoutError):
+                embed = Embed(description=f"❌⏲ {err.message}", color=EMBED_COLOUR_ERROR)
+                await send_error_embed(interaction, embed, ephemeral=err.isprivate)
+
+            elif isinstance(err, SilentError):
+                logger.info("🤫 SilentError called - error was not reported to user.")
 
             else:
-                logger.error("Othertype error message raised")
                 embed = Embed(description=f"❌ Unhandled Error: {err}", color=EMBED_COLOUR_ERROR)
-                try:
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-                except DiscordException:
-                    await interaction.followup.send(embed=embed, ephemeral=True)
-        except Exception as e:
-            logger.error(f"An error occurred in the error handler (lol): {e}")
+                await send_error_embed(interaction, embed)
 
-    async def on_background_error(self, error: BackgroundError):
+        except Exception:
+            logger.exception("An error occurred in the error handler (lol)")
+
+    async def on_background_error(self, error: BackgroundError) -> None:
         """An error handler for interactionless errors"""
-        logger.error(f"⚠ Handler received background error: {error}")
-        try:
-            spamchannel = await self.get_or_fetch.channel(CHANNEL_BOTSPAM)
-            assert isinstance(spamchannel, (TextChannel, Thread))
-            spam_embed = Embed(description=f":warning: {error.message}", color=EMBED_COLOUR_WARNING)
-            await spamchannel.send(embed=spam_embed)
-        except DiscordException as e:
-            logger.error(e)
+        logger.opt(exception=traceback_for(error)).error(f"⚠ Handler received background error: {error}")
+        await self._report_to_botspam(f":warning: {error.message}", EMBED_COLOUR_WARNING)

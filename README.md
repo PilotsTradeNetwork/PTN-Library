@@ -189,7 +189,12 @@ Error routing behaviour:
 | `CommandRoleError`    | Permitted roles list    | Ephemeral                     |
 | Other                 | Raw error text          | Ephemeral                     |
 
-All errors are also reported to `CHANNEL_BOTSPAM`.
+Errors handled by `on_generic_error` and `on_background_error` are also reported to `CHANNEL_BOTSPAM`.
+
+Logging: every error is logged at `ERROR`. A traceback is included for unexpected exceptions, and for
+`CustomError`/`GenericError`/etc. raised `from` another exception (the cause is shown too). Plain user-facing errors
+and role/channel check failures are logged without one. `discord.py`'s `CommandInvokeError` wrapper is unwrapped first,
+so custom errors raised inside a command are routed as above.
 
 ---
 
