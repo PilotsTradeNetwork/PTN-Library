@@ -10,12 +10,13 @@ PTN-Library (`ptn-utils`) is a shared Python library consumed by multiple PTN Di
 
 - **Global constants** — Discord guild/channel/role IDs, emoji IDs, embed colours, the bot token, and data path resolution. Values are selected automatically based on the `PTN_SERVICE` environment variable (dev vs. prod split).
 - **BotSettings** — a base class for file-backed, runtime-mutable bot settings persisted as TOML.
-- **WrappedBot** — a `discord.py` `Bot` subclass pre-wired with `GetOrFetch`, `Checks`, and `ErrorHandler`.
+- **WrappedBot** — a `discord.py` `Bot` subclass pre-wired with `GetOrFetch`, `Checks`, and `ErrorHandler`; auto-loads the library cogs (`Logger`, `RunningTasks`).
 - **GetOrFetch** — helpers that try the local cache before falling back to a Discord API fetch.
 - **Checks** — `discord.py` app-command decorators for role and channel enforcement.
 - **ErrorHandler** — global app-command and background error handlers.
 - **Logger** — loguru-based logging setup with per-sink filtering and a `/set_logging_level` slash command.
 - **Pagination** — a `discord.py` `LayoutView` for paginated embeds.
+- **RunningTasks** - tracks long-running commands/blocks (`long_running`, `track_task`) and a `/running_tasks` council command to list and stop them.
 - **ErrorClasses** — custom exception hierarchy (`CustomError`, `GenericError`, `CommandRoleError`, etc.).
 - **Enums** — shared enumerations (e.g. `CruiseSystemState`).
 
@@ -25,7 +26,7 @@ PTN-Library (`ptn-utils`) is a shared Python library consumed by multiple PTN Di
 
 - **Type:** Pure Python library (not a runnable bot)
 - **Size:** ~15 source files, ~1 500 lines
-- **Python:** `>=3.11`
+- **Python:** `>=3.12`
 - **Package manager:** `setuptools` + `setuptools_scm` (version from git tags). No `uv.lock` — this is a library, not an application.
 - **Build backend:** `setuptools.build_meta`
 - **Published to:** Not PyPI. Installed by consumer bots via a git source, e.g. `{ git = "https://github.com/PilotsTradeNetwork/PTN-Library.git", rev = "1.1.0" }`.
@@ -85,6 +86,7 @@ PTN-Library/
     ├── __init__.py                       # Empty
     ├── settings.py                       # BotSettings base class (TOML-backed runtime settings)
     ├── wrapped_bot.py                    # WrappedBot: discord.py Bot subclass
+    ├── running_tasks.py                  # Task tracking, long_running, track_task, RunningTasks cog
     ├── get_or_fetch.py                   # GetOrFetch: cache-then-fetch Discord helpers
     ├── global_constants/
     │   ├── __init__.py                   # Dev/prod selector; star-imports chosen subpackage
@@ -129,12 +131,13 @@ classes            (no internal deps)
 get_or_fetch       (no internal deps — only discord.py)
 helpers/checks     → get_or_fetch, global_constants, logger, classes
 helpers/error_handling → get_or_fetch, global_constants, logger, classes
-wrapped_bot        → get_or_fetch, helpers/checks, helpers/error_handling, global_constants
+wrapped_bot        → get_or_fetch, helpers/checks, helpers/error_handling, global_constants, logger, running_tasks
 settings           (no internal deps — only stdlib + tomli_w + loguru)
 pagination         → logger
+running_tasks      → global_constants, logger, pagination
 ```
 
-**Do not import `wrapped_bot` or `helpers/*` from within `global_constants`, `logger`, `classes`, or `settings`** — that would create circular imports.
+**Do not import `wrapped_bot` or `helpers/*` from within `global_constants`, `logger`, `classes`, `settings`, `pagination`, or `running_tasks`** — that would create circular imports.
 
 ---
 
@@ -144,7 +147,7 @@ Declared in `pyproject.toml`:
 
 | Package         | Version constraint | Purpose                                                    |
 | --------------- | ------------------ | ---------------------------------------------------------- |
-| `discord-py`    | `>=2.0`            | Discord API client                                         |
+| `discord-py`    | `>=2.6`            | Discord API client                                         |
 | `python-dotenv` | `>=0.15.0`         | `.env` file loading                                        |
 | `loguru`        | `>=0.7.3`          | Structured logging                                         |
 | `tomli_w`       | `>=1.0.0`          | Writing TOML files (`tomllib` for reading is stdlib ≥3.11) |
@@ -190,6 +193,12 @@ Call `get_logger("bot.module")` to get a bound loguru logger. Call `setup_loggin
 ### `ptn_utils/wrapped_bot.py` — WrappedBot
 
 Subclass `discord.py`'s `Bot` with three attributes pre-attached: `bot.get_or_fetch`, `bot.checks`, `bot.error_handler`. In dev mode (`_production=False`), `AllowedMentions.none()` is set by default to prevent accidental pings.
+
+Library cogs are listed in `_LIBRARY_COGS` and loaded in `setup_hook` (skipped if already loaded). `add_cog` is overridden to skip duplicate library cogs unless `override=True`. An `on_ready` listener warns if any library cog is missing (e.g. consumer overrode `setup_hook` without `super()`). To add a new library cog, append it to `_LIBRARY_COGS`.
+
+### `ptn_utils/running_tasks.py` - RunningTasks
+
+Tracked tasks live in the module-level `_ongoing_tasks` dict. `long_running` is an `app_commands.check` that tracks the command's asyncio task; `track_task` is an async context manager for arbitrary blocks. Stopping cancels the task (`CancelledError`), waits up to `CANCEL_TIMEOUT` (10s), and notifies the task's user (interaction, falling back to DM).
 
 ---
 
