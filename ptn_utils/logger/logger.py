@@ -62,7 +62,8 @@ def create_default_logger_sink(level: str) -> None:
                     return False
         return True
 
-    sink_id = loguru.logger.add(stdout, level=level, filter=filter_function)
+    # diagnose=False: don't print variable values in tracebacks, they may contain secrets
+    sink_id = loguru.logger.add(stdout, level=level, filter=filter_function, diagnose=False)
     LOG_SINKS["_default"] = sink_id
 
 
@@ -77,7 +78,8 @@ def create_logger_sink(logger_name: str, level: str) -> None:
             return record_logger_name[: len(logger_name_list)] == logger_name_list
         return False
 
-    sink_id = loguru.logger.add(stdout, level=level, filter=filter_function)
+    # diagnose=False: don't print variable values in tracebacks, they may contain secrets
+    sink_id = loguru.logger.add(stdout, level=level, filter=filter_function, diagnose=False)
     LOG_SINKS[logger_name] = sink_id
 
 
