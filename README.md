@@ -14,6 +14,7 @@ Common utilities shared between PTN bots.
 - [ErrorHandler](#errorhandler)
 - [ErrorClasses](#errorclasses)
 - [Logger](#logger)
+- [Running Tasks](#running-tasks)
 - [Pagination](#pagination)
 - [BotSettings](#botsettings)
 
@@ -31,8 +32,8 @@ ptn-utils = { git = "https://github.com/PilotsTradeNetwork/PTN-Library.git", rev
 
 ### Requirements
 
-- Python 3.11+
-- Dependencies: `discord-py>=2.0`, `python-dotenv>=0.15.0`, `loguru>=0.7.3`, `tomli_w>=1.0.0`
+- Python 3.12+
+- Dependencies: `discord-py>=2.6`, `python-dotenv>=0.15.0`, `loguru>=0.7.3`, `tomli_w>=1.0.0`
 
 ---
 
@@ -87,6 +88,26 @@ bot.error_handler  # ErrorHandler — app-command and background error handler
 ```
 
 In dev mode (`PTN_SERVICE` unset or `False`), `AllowedMentions.none()` is set automatically to prevent accidental pings during testing.
+
+### Library cogs
+
+`WrappedBot` loads the library cogs in `setup_hook`, so they need no registration:
+
+| Cog            | Slash command        | See                                       |
+| -------------- | -------------------- | ----------------------------------------- |
+| `Logger`       | `/set_logging_level` | [Logger](#runtime-log-level-command)      |
+| `RunningTasks` | `/running_tasks`     | [Running Tasks](#running-tasks)           |
+
+If you override `setup_hook`, call `await super().setup_hook()`:
+
+```python
+class MyBot(WrappedBot):
+    async def setup_hook(self) -> None:
+        await super().setup_hook()
+        await self.add_cog(MyCog(self))
+```
+
+If a library cog is still missing when the bot is ready, a warning is logged.
 
 ---
 
@@ -237,12 +258,61 @@ Use hierarchical dot-separated names (`mybot.database`, `mybot.commands.mission`
 
 ### Runtime log level command
 
-Add the `Logger` cog to your bot to expose a `/set_logging_level` slash command, restricted to council roles:
+The `Logger` cog exposes a `/set_logging_level` slash command, restricted to council roles. `WrappedBot` loads it automatically (see [Library cogs](#library-cogs)). Without `WrappedBot`, add it yourself:
 
 ```python
 from ptn_utils.logger.logger import Logger
 
 await bot.add_cog(Logger())
+```
+
+---
+
+## Running Tasks
+
+`ptn_utils.running_tasks` tracks long-running work so staff can see and stop it. The `RunningTasks` cog, loaded automatically by `WrappedBot`, adds a `/running_tasks` slash command (council roles only). It lists every tracked task with its user, arguments, channel and start time, and has a **Stop** button for each one.
+
+When a task is stopped, its user is notified in the original interaction. If that fails, for example because the interaction has expired, they get a DM instead. When council stop their own task, the DM is skipped.
+
+Mark a slash command as stoppable with `long_running`:
+
+```python
+from ptn_utils.running_tasks import long_running
+
+@app_commands.command(name="long_command", description="A long running command")
+@long_running
+async def long_command(self, interaction: Interaction) -> None:
+    await interaction.response.defer()
+    await do_long_work()
+    await interaction.followup.send("Done.")
+```
+
+Track a block of code with `track_task`. Use it for buttons, prefix commands, or part of a command:
+
+```python
+from ptn_utils.running_tasks import track_task
+
+async with track_task(interaction, label="Bulk update", args={"carriers": len(carriers)}):
+    await do_long_work()
+```
+
+`label` defaults to the command name, or the component's `custom_id`. `args` defaults to the command's arguments.
+
+### Cleanup on stop
+
+Stopping a task raises `asyncio.CancelledError` inside it. To clean up, catch it, do the cleanup, and re-raise:
+
+- **Stops within 10 seconds:** staff get a confirmation and the user is notified.
+- **Takes longer:** staff are told the task did not stop in time. The user is notified once it does stop.
+- **Swallows `CancelledError` and completes:** staff are told the task ignored the cancellation. The user is not notified.
+
+```python
+async with track_task(interaction):
+    try:
+        await do_long_work()
+    except asyncio.CancelledError:
+        await undo_partial_work()
+        raise
 ```
 
 ---
