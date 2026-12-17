@@ -5,23 +5,24 @@ from discord.abc import Messageable
 from discord.app_commands import AppCommandError
 from discord.app_commands.errors import CheckFailure as app_CheckFailure
 from discord.app_commands.errors import CommandInvokeError as app_CommandInvokeError
-from discord.ext.commands import Context
+from discord.ext.commands import Cog, Context
 from discord.ext.commands.errors import CheckFailure as ext_CheckFailure
 from discord.ext.commands.errors import CommandInvokeError as ext_CommandInvokeError
 from discord.ext.commands.errors import CommandNotFound as ext_CommandNotFound
 from discord.ext.commands.errors import HybridCommandError
-from ptn_utils.get_or_fetch import GetOrFetch
-from ptn_utils.global_constants import CHANNEL_BOTSPAM, EMBED_COLOUR_ERROR, EMBED_COLOUR_WARNING
-from ptn_utils.logger.logger import get_logger
+
 from ptn_utils.classes.ErrorClasses import (
+    AsyncioTimeoutError,
     BackgroundError,
     CommandChannelError,
     CommandRoleError,
-    SilentError,
-    AsyncioTimeoutError,
-    GenericError,
     CustomError,
+    GenericError,
+    SilentError,
 )
+from ptn_utils.get_or_fetch import GetOrFetch
+from ptn_utils.global_constants import CHANNEL_BOTSPAM, EMBED_COLOUR_ERROR, EMBED_COLOUR_WARNING
+from ptn_utils.logger.logger import get_logger
 
 logger = get_logger("ptn_utils.helpers.ErrorHandler")
 
@@ -195,3 +196,19 @@ class ErrorHandler:
         """An error handler for interactionless errors"""
         logger.opt(exception=traceback_for(error)).error(f"⚠ Handler received background error: {error}")
         await self._report_to_botspam(f":warning: {error.message}", EMBED_COLOUR_WARNING)
+
+    async def on_task_loop_error(self, task_name: str, _cog: Cog, error: BaseException) -> None:
+        """
+        Error handler for `discord.ext.tasks` loops; wraps the error in a BackgroundError and passes it on.
+
+        Args:
+            task_name: Name of the loop
+            _cog: Cog the loop belongs to
+            error: The exception raised by the loop
+        """
+        if isinstance(error, BackgroundError):
+            background_error = error
+        else:
+            background_error = BackgroundError(f"Unhandled exception in background task `{task_name}`: {error!r}")
+            background_error.__cause__ = error  # so traceback_for logs the original traceback
+        await self.on_background_error(background_error)
