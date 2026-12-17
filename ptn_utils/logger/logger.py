@@ -11,7 +11,7 @@ from discord import Interaction, app_commands
 from discord.app_commands import autocomplete
 from discord.ext import commands
 
-from ptn_utils.global_constants import _production, any_council_role
+from ptn_utils.global_constants import PRODUCTION, any_council_role
 from ptn_utils.logger.intercept_handler import InterceptHandler
 
 LOG_SINKS: dict[str, int] = {}
@@ -68,7 +68,7 @@ def create_default_logger_sink(level: str) -> None:
         return True
 
     # diagnose prints variable values in tracebacks, which may contain secrets, so dev only
-    sink_id = loguru.logger.add(stdout, level=level, filter=filter_function, diagnose=not _production)
+    sink_id = loguru.logger.add(stdout, level=level, filter=filter_function, diagnose=not PRODUCTION)
     LOG_SINKS["_default"] = sink_id
 
 
@@ -84,7 +84,7 @@ def create_logger_sink(logger_name: str, level: str) -> None:
         return False
 
     # diagnose prints variable values in tracebacks, which may contain secrets, so dev only
-    sink_id = loguru.logger.add(stdout, level=level, filter=filter_function, diagnose=not _production)
+    sink_id = loguru.logger.add(stdout, level=level, filter=filter_function, diagnose=not PRODUCTION)
     LOG_SINKS[logger_name] = sink_id
 
 
@@ -144,7 +144,9 @@ async def set_logging_level_autocomplete(_interaction: Interaction, current: str
 
     if len(filtered) > DISCORD_MAX_AUTOCOMPLETE_OPTIONS:
         # Generate a warning and move on. Log the full list in debug if we care to check it out later
-        logger.warning("Autocomplete returned more options than Discord can handle. Truncating to 25")
+        logger.warning(
+            f"Autocomplete returned more options than Discord can handle. Truncating to {DISCORD_MAX_AUTOCOMPLETE_OPTIONS}"
+        )
         logger.debug(filtered)
 
     # Convert to Choice objects

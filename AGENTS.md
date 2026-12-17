@@ -26,12 +26,12 @@ PTN-Library (`ptn-utils`) is a shared Python library consumed by multiple PTN Di
 
 - **Type:** Pure Python library (not a runnable bot)
 - **Size:** ~15 source files, ~1 500 lines
-- **Python:** `>=3.12`
+- **Python:** `>=3.13`
 - **Package manager:** `setuptools` + `setuptools_scm` (version from git tags). No `uv.lock` — this is a library, not an application.
 - **Build backend:** `setuptools.build_meta`
 - **Published to:** Not PyPI. Installed by consumer bots via a git source, e.g. `{ git = "https://github.com/PilotsTradeNetwork/PTN-Library.git", rev = "1.1.0" }`.
 - **CI/CD:** None. There is no `.github/` directory, no Actions workflow, and no CI pipeline of any kind.
-- **Linting/formatting:** `ruff` (lint + format), configured in `pyproject.toml`. There are no pre-commit hooks.
+- **Linting/formatting:** `ruff` (lint + format), configured in `pyproject.toml` and installed via the `dev` dependency group. There are no pre-commit hooks.
 - **Type checking:** `ty` is the primary checker and must pass. `basedpyright` is configured but informational only, it has many known errors.
 - **Tests:** None. There is no test suite and `pytest` is not a dependency. Do not attempt to run tests.
 
@@ -201,7 +201,7 @@ Call `get_logger("bot.module")` to get a bound loguru logger. Call `setup_loggin
 
 ### `ptn_utils/wrapped_bot.py` — WrappedBot
 
-Subclass `discord.py`'s `Bot` with three attributes pre-attached: `bot.get_or_fetch`, `bot.checks`, `bot.error_handler`. In dev mode (`_production=False`), `AllowedMentions.none()` is set by default to prevent accidental pings.
+Subclass `discord.py`'s `Bot` with three attributes pre-attached: `bot.get_or_fetch`, `bot.checks`, `bot.error_handler`. In dev mode (`PRODUCTION=False`), `AllowedMentions.none()` is set by default to prevent accidental pings.
 
 Library cogs are listed in `_LIBRARY_COGS` and loaded in `setup_hook` (skipped if already loaded). `add_cog` is overridden to skip duplicate library cogs unless `override=True`. An `on_ready` listener warns if any library cog is missing (e.g. consumer overrode `setup_hook` without `super()`). To add a new library cog, append it to `_LIBRARY_COGS`.
 

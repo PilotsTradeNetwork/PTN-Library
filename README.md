@@ -32,7 +32,7 @@ ptn-utils = { git = "https://github.com/PilotsTradeNetwork/PTN-Library.git", rev
 
 ### Requirements
 
-- Python 3.12+
+- Python 3.13+
 - Dependencies: `discord-py>=2.6`, `python-dotenv>=0.15.0`, `loguru>=0.7.3`, `tomli_w>=1.0.0`
 
 ---
