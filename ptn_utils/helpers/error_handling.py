@@ -149,7 +149,8 @@ class ErrorHandler:
                 logger.info("🤫 SilentError called - error was not reported to user.")
 
             else:
-                logger.error(f"❌ Error {err} was not caught by on_text_command_error")
+                embed = Embed(description=f"❌ Unhandled Error: {err}", color=EMBED_COLOUR_ERROR)
+                await send_error_embed(ctx, embed)
 
         except DiscordException:
             logger.exception("Failed to send error message to user")

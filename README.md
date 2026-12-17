@@ -195,7 +195,10 @@ Logging: every error is logged at `ERROR`, except unknown text commands (`Comman
 mentioned), which are only logged at `DEBUG` and not reported. A traceback is included for unexpected exceptions, and for
 `CustomError`/`GenericError`/etc. raised `from` another exception (the cause is shown too). Plain user-facing errors
 and role/channel check failures are logged without one. `discord.py`'s `CommandInvokeError` and `HybridCommandError` wrappers
-are unwrapped first, so custom errors raised inside a command are routed as above.
+are unwrapped first, so custom errors raised inside a command are routed as above. Tracebacks include variable values in
+dev only, as they may contain secrets.
+
+Ephemeral only applies to interactions, replies to text commands are always public.
 
 ---
 
