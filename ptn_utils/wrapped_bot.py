@@ -33,7 +33,7 @@ class WrappedBot(Bot):
         self.error_handler = ErrorHandler(self.get_or_fetch)
 
         self.tree.on_error = self.error_handler.on_app_command_error
-        self.add_listener(self.error_handler.on_generic_error, "on_command_error")
+        self.add_listener(self.error_handler.on_text_command_error, "on_command_error")
         self.add_listener(self._check_library_cogs, "on_ready")
 
     async def setup_hook(self) -> None:

@@ -158,7 +158,7 @@ On failure, these raise `CommandChannelError` or `CommandRoleError`, which `Erro
 
 ## ErrorHandler
 
-`ptn_utils.helpers.error_handling.ErrorHandler` handles errors from slash commands and background tasks, sending formatted embeds to the user and a spam channel.
+`ptn_utils.helpers.error_handling.ErrorHandler` handles errors from slash commands, text commands and background tasks, sending formatted embeds to the user and a spam channel.
 
 `ErrorHandler` is pre-attached to `WrappedBot` as `bot.error_handler` and wired up automatically. To use it standalone:
 
@@ -171,7 +171,7 @@ error_handler = ErrorHandler(get_or_fetch)
 bot.tree.on_error = error_handler.on_app_command_error
 
 # Wire to prefix command errors
-bot.add_listener(error_handler.on_generic_error, "on_command_error")
+bot.add_listener(error_handler.on_text_command_error, "on_command_error")
 
 # Call from a background task
 await error_handler.on_background_error(BackgroundError("Something went wrong"))
@@ -189,7 +189,16 @@ Error routing behaviour:
 | `CommandRoleError`    | Permitted roles list    | Ephemeral                     |
 | Other                 | Raw error text          | Ephemeral                     |
 
-All errors are also reported to `CHANNEL_BOTSPAM`.
+Errors handled by `on_text_command_error` and `on_background_error` are also reported to `CHANNEL_BOTSPAM`.
+
+Logging: every error is logged at `ERROR`, except unknown text commands (`CommandNotFound`, e.g. when the bot is
+mentioned), which are only logged at `DEBUG` and not reported. A traceback is included for unexpected exceptions, and for
+`CustomError`/`GenericError`/etc. raised `from` another exception (the cause is shown too). Plain user-facing errors
+and role/channel check failures are logged without one. `discord.py`'s `CommandInvokeError` and `HybridCommandError` wrappers
+are unwrapped first, so custom errors raised inside a command are routed as above. Tracebacks include variable values in
+dev only, as they may contain secrets.
+
+Ephemeral only applies to interactions, replies to text commands are always public.
 
 ---
 
