@@ -5,7 +5,7 @@ from discord.abc import Messageable
 from discord.app_commands import AppCommandError
 from discord.app_commands.errors import CheckFailure as app_CheckFailure
 from discord.app_commands.errors import CommandInvokeError as app_CommandInvokeError
-from discord.ext.commands import Context
+from discord.ext.commands import Cog, Context
 from discord.ext.commands.errors import CheckFailure as ext_CheckFailure
 from discord.ext.commands.errors import CommandInvokeError as ext_CommandInvokeError
 from discord.ext.commands.errors import CommandNotFound as ext_CommandNotFound
@@ -196,3 +196,23 @@ class ErrorHandler:
         """An error handler for interactionless errors"""
         logger.opt(exception=traceback_for(error)).error(f"⚠ Handler received background error: {error}")
         await self._report_to_botspam(f":warning: {error.message}", EMBED_COLOUR_WARNING)
+
+    async def on_task_loop_error(self, task_name: str, _cog: Cog, error: BaseException) -> None:
+        """
+        Error handler for `discord.ext.tasks` loops; logs the crash and reports it to bot spam.
+
+        discord.py only calls this once the loop has stopped for good.
+
+        Args:
+            task_name: Name of the loop
+            _cog: Cog the loop belongs to
+            error: The exception raised by the loop
+        """
+        logger.opt(exception=error).error(
+            f"Background task `{task_name}` has crashed and will not run again until manually restarted: {error!r}"
+        )
+        await self._report_to_botspam(
+            "## :stop_sign: Background task crashed\n"
+            + f"`{task_name}` has stopped and **will not run again until manually restarted**.\n"
+            + f"```{error!r}```"
+        )
