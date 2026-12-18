@@ -60,7 +60,6 @@ class WrappedBot(Bot):
 
         if self.handle_task_errors:
             self._set_cog_task_error_handlers(cog)
-            logger.debug(f"Set error handlers for {name} in {cog.__cog_name__}")
 
         await super().add_cog(cog, override=override, **kwargs)
 
@@ -80,6 +79,7 @@ class WrappedBot(Bot):
                 logger.debug(f"{cog.__cog_name__}.{name} has a custom error handler, not overriding")
                 continue
             loop.error(partial(self.error_handler.on_task_loop_error, f"{cog.__cog_name__}.{name}"))
+            logger.debug(f"Set error handler for task loop {cog.__cog_name__}.{name}")
 
     async def _check_library_cogs(self) -> None:
         missing = [cog_cls.__cog_name__ for cog_cls in _LIBRARY_COGS if self.get_cog(cog_cls.__cog_name__) is None]
