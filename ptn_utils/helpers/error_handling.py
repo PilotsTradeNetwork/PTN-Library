@@ -5,23 +5,29 @@ from discord.abc import Messageable
 from discord.app_commands import AppCommandError
 from discord.app_commands.errors import CheckFailure as app_CheckFailure
 from discord.app_commands.errors import CommandInvokeError as app_CommandInvokeError
-from discord.ext.commands import Context
+from discord.ext.commands import Cog, Context
 from discord.ext.commands.errors import CheckFailure as ext_CheckFailure
 from discord.ext.commands.errors import CommandInvokeError as ext_CommandInvokeError
 from discord.ext.commands.errors import CommandNotFound as ext_CommandNotFound
 from discord.ext.commands.errors import HybridCommandError
-from ptn_utils.get_or_fetch import GetOrFetch
-from ptn_utils.global_constants import CHANNEL_BOTSPAM, EMBED_COLOUR_ERROR, EMBED_COLOUR_WARNING
-from ptn_utils.logger.logger import get_logger
+from discord.ui import Item
+from discord.ui import LayoutView as DiscordpyLayoutView
+from discord.ui import Modal as DiscordpyModal
+from discord.ui import View as DiscordpyView
+from discord.ui.view import BaseView
+
 from ptn_utils.classes.ErrorClasses import (
+    AsyncioTimeoutError,
     BackgroundError,
     CommandChannelError,
     CommandRoleError,
-    SilentError,
-    AsyncioTimeoutError,
-    GenericError,
     CustomError,
+    GenericError,
+    SilentError,
 )
+from ptn_utils.get_or_fetch import GetOrFetch
+from ptn_utils.global_constants import CHANNEL_BOTSPAM, EMBED_COLOUR_ERROR, EMBED_COLOUR_WARNING
+from ptn_utils.logger.logger import get_logger
 
 logger = get_logger("ptn_utils.helpers.ErrorHandler")
 
@@ -164,7 +170,27 @@ class ErrorHandler:
         logger.opt(exception=traceback_for(err)).error(
             f"❌ Error from {command_name} in {channel_name} called by {interaction.user.display_name}: {err}"
         )
+        await self._send_interaction_error(interaction, err)
 
+    async def on_interaction_view_error(
+        self, interaction: Interaction, error: BaseException, view: BaseView, item: Item[Any] | None = None
+    ) -> None:
+        """
+        Error handler for views and modals, replies to the user the same way as `on_app_command_error`.
+        """
+        err = unwrap_error(error)
+
+        source = type(view).__name__
+        if item is not None:
+            source += f" item {type(item).__name__}"
+        channel_name = getattr(interaction.channel, "name", None)
+        logger.opt(exception=traceback_for(err)).error(
+            f"❌ Error from {source} in {channel_name} used by {interaction.user.display_name}: {err}"
+        )
+        await self._send_interaction_error(interaction, err)
+
+    async def _send_interaction_error(self, interaction: Interaction, err: BaseException) -> None:
+        """Tell the user about an error from an interaction (app command, view or modal)."""
         try:
             if isinstance(err, (CommandChannelError, CommandRoleError)):
                 await send_error_embed(interaction, check_failure_embed(err))
@@ -195,3 +221,60 @@ class ErrorHandler:
         """An error handler for interactionless errors"""
         logger.opt(exception=traceback_for(error)).error(f"⚠ Handler received background error: {error}")
         await self._report_to_botspam(f":warning: {error.message}", EMBED_COLOUR_WARNING)
+
+    async def on_task_loop_error(self, task_name: str, _cog: Cog, error: BaseException) -> None:
+        """
+        Error handler for `discord.ext.tasks` loops; wraps the error in a BackgroundError and passes it on.
+
+        Args:
+            task_name: Name of the loop
+            _cog: Cog the loop belongs to
+            error: The exception raised by the loop
+        """
+        if isinstance(error, BackgroundError):
+            background_error = error
+        else:
+            background_error = BackgroundError(f"Unhandled exception in background task `{task_name}`: {error!r}")
+            background_error.__cause__ = error  # so traceback_for logs the original traceback
+        await self.on_background_error(background_error)
+
+
+def _error_handler_for(interaction: Interaction) -> ErrorHandler | None:
+    handler = getattr(interaction.client, "error_handler", None)
+    return handler if isinstance(handler, ErrorHandler) else None
+
+
+class ErrorHandlingView(DiscordpyView):
+    """
+    A view that uses the bot's error handler.
+    """
+
+    async def on_error(self, interaction: Interaction, error: Exception, item: Item[Any], /) -> None:
+        if handler := _error_handler_for(interaction):
+            await handler.on_interaction_view_error(interaction, error, self, item)
+        else:
+            await super().on_error(interaction, error, item)
+
+
+class ErrorHandlingLayoutView(DiscordpyLayoutView):
+    """
+    A layout view that uses the bot's error handler.
+    """
+
+    async def on_error(self, interaction: Interaction, error: Exception, item: Item[Any], /) -> None:
+        if handler := _error_handler_for(interaction):
+            await handler.on_interaction_view_error(interaction, error, self, item)
+        else:
+            await super().on_error(interaction, error, item)
+
+
+class ErrorHandlingModal(DiscordpyModal):
+    """
+    A modal that uses the bot's error handler.
+    """
+
+    async def on_error(self, interaction: Interaction, error: Exception, /) -> None:
+        if handler := _error_handler_for(interaction):
+            await handler.on_interaction_view_error(interaction, error, self)
+        else:
+            await super().on_error(interaction, error)
