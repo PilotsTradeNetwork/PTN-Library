@@ -17,6 +17,7 @@ from ptn_utils.pagination.pagination import PaginationView
 logger = get_logger("ptn_utils.running_tasks")
 
 CANCEL_TIMEOUT = 10
+MAX_ARG_DISPLAY_LENGTH = 100
 
 
 @dataclass
@@ -56,7 +57,7 @@ def _default_args(source: Interaction | commands.Context[Any]) -> dict[str, Any]
     if source.command is None:
         return {}
     positional = source.args[2 if source.cog else 1 :]
-    return dict(zip(source.command.clean_params, [*positional, *source.kwargs.values()]))
+    return dict(zip(source.command.clean_params, [*positional, *source.kwargs.values()], strict=False))
 
 
 def _track(
@@ -118,7 +119,7 @@ def _notify_late_stop(done: asyncio.Task[Any], task: _OngoingTask, stopped_by: U
         return
     logger.info(f"Task {task.label} (#{task.id}) stopped after exceeding the cancellation timeout")
     notify = asyncio.create_task(_notify_stopped(task, stopped_by))
-    _late_notify_tasks.add(notify) # Keep referance so it isnt garbage collected
+    _late_notify_tasks.add(notify)  # Keep referance so it isnt garbage collected
     notify.add_done_callback(_late_notify_tasks.discard)
 
 
@@ -217,8 +218,8 @@ class RunningTasksView(PaginationView):
         lines = []
         for name, value in task.args.items():
             arg_value = str(getattr(value, "mention", value))
-            if len(arg_value) > 100:
-                arg_value = arg_value[: 100 - 3] + "..."
+            if len(arg_value) > MAX_ARG_DISPLAY_LENGTH:
+                arg_value = arg_value[: MAX_ARG_DISPLAY_LENGTH - 3] + "..."
             lines.append(f"{name}: {arg_value}")
 
         if not lines:

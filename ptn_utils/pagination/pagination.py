@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from types import CoroutineType
-from typing import Any, Callable, override
+from typing import Any, override
 
 from discord import AllowedMentions, ButtonStyle, Interaction, Member, Message
 from discord.ui import ActionRow, Button, Container, LayoutView, Section, TextDisplay
@@ -29,7 +30,7 @@ class PaginationView(LayoutView):
 
     message: Message | None = None
 
-    def __init__(
+    def __init__(  # noqa: PLR0913, PLR0917
         self,
         title: str,
         content: list[tuple[str, str]],
@@ -219,10 +220,7 @@ class PaginationView(LayoutView):
         assert self.message is not None
         logger.info(f"Pagination for '{self.title}' timed out due to 60 seconds of inactivity.")
 
-        if self.owner:
-            owner_mention = f"from: {self.owner.mention} "
-        else:
-            owner_mention = ""
+        owner_mention = f"from: {self.owner.mention} " if self.owner else ""
 
         view = LayoutView()
         view.add_item(

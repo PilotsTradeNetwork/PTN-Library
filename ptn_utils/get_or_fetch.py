@@ -1,16 +1,17 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
 from types import UnionType
 from typing import TYPE_CHECKING, Any, TypeVar, Union, get_args, get_origin, overload
 
 from discord import Emoji, Guild, GuildSticker, Member, Role, Thread, User
 from discord.abc import GuildChannel
-from discord.ext import commands
 
 from ptn_utils.logger.logger import get_logger
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from discord.ext import commands
     from typing_extensions import TypeForm  # pyright: ignore[reportMissingModuleSource]
 
 logger = get_logger("ptn_utils.get_or_fetch")
@@ -43,21 +44,17 @@ class GetOrFetch:
             return None
 
     @overload
-    async def channel(self, channel_id: int) -> GuildChannel | Thread | None:
-        ...
+    async def channel(self, channel_id: int) -> GuildChannel | Thread | None: ...
 
     @overload
     async def channel(
         self, channel_id: int, *, channel_type: TypeForm[ChannelType] | Sequence[TypeForm[ChannelType]]
-    ) -> ChannelType | None:
-        ...
+    ) -> ChannelType | None: ...
 
-    async def channel(self,channel_id: int,
-        *,
-        channel_type: TypeForm[ChannelType] | Sequence[TypeForm[ChannelType]] | None = None,
+    async def channel(
+        self, channel_id: int, *, channel_type: TypeForm[ChannelType] | Sequence[TypeForm[ChannelType]] | None = None
     ) -> GuildChannel | Thread | None:
-        """Fetch a channel or thread from the guild.
-        """
+        """Fetch a channel or thread from the guild."""
         guild = await self.guild(self.guild_id)
         if not guild:
             logger.error(f"Guild with ID {self.guild_id} not found when trying to fetch channel with ID {channel_id}")

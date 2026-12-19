@@ -32,7 +32,7 @@ ptn-utils = { git = "https://github.com/PilotsTradeNetwork/PTN-Library.git", rev
 
 ### Requirements
 
-- Python 3.12+
+- Python 3.13+
 - Dependencies: `discord-py>=2.6`, `python-dotenv>=0.15.0`, `loguru>=0.7.3`, `tomli_w>=1.0.0`
 
 ---
@@ -82,8 +82,8 @@ from ptn_utils.wrapped_bot import WrappedBot
 bot = WrappedBot(command_prefix="!", intents=Intents.default())
 
 # Available on any WrappedBot instance:
-bot.get_or_fetch   # GetOrFetch — cache-then-fetch Discord helpers
-bot.checks         # Checks — role/channel decorator factory
+bot.get_or_fetch  # GetOrFetch — cache-then-fetch Discord helpers
+bot.checks  # Checks — role/channel decorator factory
 bot.error_handler  # ErrorHandler — app-command and background error handler
 ```
 
@@ -122,9 +122,9 @@ get_or_fetch = GetOrFetch(bot, guild_id=DISCORD_GUILD)
 
 # All methods are async and return Optional[T]
 channel = await get_or_fetch.channel(CHANNEL_BOT_COMMANDS)
-member  = await get_or_fetch.member(user_id)
-role    = await get_or_fetch.role(ROLE_CCO)
-emoji   = await get_or_fetch.emoji(EMOJI_O7)
+member = await get_or_fetch.member(user_id)
+role = await get_or_fetch.role(ROLE_CCO)
+emoji = await get_or_fetch.emoji(EMOJI_O7)
 ```
 
 Available methods: `guild`, `channel`, `member`, `user`, `role`, `emoji`, `sticker`.
@@ -142,9 +142,11 @@ Available methods: `guild`, `channel`, `member`, `user`, `role`, `emoji`, `stick
 @bot.checks.roles([ROLE_COUNCIL, ROLE_MOD])
 async def admin_command(interaction: discord.Interaction): ...
 
+
 # Restrict to a specific channel
 @bot.checks.command_channel(CHANNEL_BOT_COMMANDS)
 async def channel_locked_command(interaction: discord.Interaction): ...
+
 
 # Restrict by category, granting extra permissions to category-specific roles
 # (e.g. Sommelier in the Somm category, Faction Operative in the Faction category)
@@ -204,16 +206,16 @@ Ephemeral only applies to interactions, replies to text commands are always publ
 
 ## ErrorClasses
 
-`ptn_utils.classes.ErrorClasses` provides the custom exception hierarchy used across all PTN bots.
+`ptn_utils.classes.error_classes` provides the custom exception hierarchy used across all PTN bots.
 
 ```python
-from ptn_utils.classes.ErrorClasses import (
-    CustomError,      # Show a custom message to the user; isprivate controls ephemeral
-    GenericError,     # Show the exception text publicly
-    SilentError,      # Swallow silently — no user message
+from ptn_utils.classes.error_classes import (
+    CustomError,  # Show a custom message to the user; isprivate controls ephemeral
+    GenericError,  # Show the exception text publicly
+    SilentError,  # Swallow silently — no user message
     AsyncioTimeoutError,  # Timeout with a custom message
     CommandChannelError,  # Raised by Checks on channel mismatch
-    CommandRoleError,     # Raised by Checks on role mismatch
+    CommandRoleError,  # Raised by Checks on role mismatch
     BackgroundError,  # For interactionless/background task errors
 )
 
@@ -260,7 +262,7 @@ logger.info("Bot started")
 logger.debug(f"Loaded {n} carriers")
 logger.trace("Very verbose detail")  # loguru-only level below DEBUG
 logger.error("Something went wrong")
-logger.exception(e)                  # logs traceback
+logger.exception(e)  # logs traceback
 ```
 
 Use hierarchical dot-separated names (`mybot.database`, `mybot.commands.mission`) — the `/set_logging_level` command supports prefix filtering on these names.
@@ -287,6 +289,7 @@ Mark a slash command as stoppable with `long_running`:
 
 ```python
 from ptn_utils.running_tasks import long_running
+
 
 @app_commands.command(name="long_command", description="A long running command")
 @long_running
@@ -339,8 +342,8 @@ content = [("Carrier Alpha", "Loading at Jameson"), ("Carrier Beta", "Unloading 
 view = PaginationView(
     title="Active Missions",
     content=content,
-    ephemeral=True,       # adds a Broadcast button so the user can share the result
-    page_length=10,       # items per page (default: 10)
+    ephemeral=True,  # adds a Broadcast button so the user can share the result
+    page_length=10,  # items per page (default: 10)
 )
 await interaction.response.send_message(view=view, ephemeral=True)
 view.message = await interaction.original_response()
@@ -354,12 +357,8 @@ Pass `buttons_text` and `buttons_callback` to add a clickable button next to eac
 async def on_item_click(interaction: discord.Interaction, title: str, index: int):
     await interaction.response.send_message(f"You selected: {title}", ephemeral=True)
 
-view = PaginationView(
-    title="Carriers",
-    content=content,
-    buttons_text="Select {title}",
-    buttons_callback=on_item_click,
-)
+
+view = PaginationView(title="Carriers", content=content, buttons_text="Select {title}", buttons_callback=on_item_click)
 ```
 
 The view times out after 60 seconds of inactivity and collapses to a closed message automatically.
@@ -386,12 +385,14 @@ Subclass `BotSettings` and declare fields as annotated class attributes with def
 from pathlib import Path
 from ptn_utils.settings import BotSettings
 
+
 # Explicit path
 class Settings(BotSettings, file_path=Path("/data/settings/settings.toml")):
     wmm_autostart: bool = False
     commandid_stock: int | None = None
     server_reset_hour: int = 7
     ody_material_cleanup_days: int = 7
+
 
 # Default path — resolves to {DATA_DIR}/settings/settings.toml at first instantiation
 class Settings(BotSettings):
@@ -409,9 +410,9 @@ The resolved default is always `{DATA_DIR}/settings/settings.toml`.
 #### Reading and writing
 
 ```python
-settings = Settings()   # attributes initialised to declared defaults
-settings.read()         # load values from the TOML file; missing file is handled gracefully
-settings.write()        # persist current attribute values to the TOML file
+settings = Settings()  # attributes initialised to declared defaults
+settings.read()  # load values from the TOML file; missing file is handled gracefully
+settings.write()  # persist current attribute values to the TOML file
 ```
 
 `read()` only updates attributes whose names are declared as fields on the subclass. Unknown keys present in the file are ignored.

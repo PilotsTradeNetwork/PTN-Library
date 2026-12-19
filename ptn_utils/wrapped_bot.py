@@ -4,7 +4,7 @@ from discord import AllowedMentions
 from discord.ext.commands import Bot, Cog
 
 from .get_or_fetch import GetOrFetch
-from .global_constants import DISCORD_GUILD, _production
+from .global_constants import DISCORD_GUILD, PRODUCTION
 from .helpers.checks import Checks
 from .helpers.error_handling import ErrorHandler
 from .logger.logger import Logger, get_logger
@@ -23,7 +23,7 @@ class WrappedBot(Bot):
 
     def __init__(self, **kwargs: Any):
         allowed_mentions = kwargs.pop("allowed_mentions", None)
-        if not _production:
+        if not PRODUCTION:
             allowed_mentions = allowed_mentions or AllowedMentions.none()
         kwargs["allowed_mentions"] = allowed_mentions
 

@@ -26,22 +26,30 @@ PTN-Library (`ptn-utils`) is a shared Python library consumed by multiple PTN Di
 
 - **Type:** Pure Python library (not a runnable bot)
 - **Size:** ~15 source files, ~1 500 lines
-- **Python:** `>=3.12`
+- **Python:** `>=3.13`
 - **Package manager:** `setuptools` + `setuptools_scm` (version from git tags). No `uv.lock` — this is a library, not an application.
 - **Build backend:** `setuptools.build_meta`
 - **Published to:** Not PyPI. Installed by consumer bots via a git source, e.g. `{ git = "https://github.com/PilotsTradeNetwork/PTN-Library.git", rev = "1.1.0" }`.
 - **CI/CD:** None. There is no `.github/` directory, no Actions workflow, and no CI pipeline of any kind.
-- **Linting/formatting:** No `ruff`, `pyright`, or `pre-commit` configuration exists in this repository. There are no pre-commit hooks.
+- **Linting/formatting:** `ruff` (lint + format), configured in `pyproject.toml` and installed via the `dev` dependency group. There are no pre-commit hooks.
+- **Type checking:** `ty` is the primary checker and must pass. `basedpyright` is configured but informational only, it has many known errors.
 - **Tests:** None. There is no test suite and `pytest` is not a dependency. Do not attempt to run tests.
 
 ---
 
-## No Build or Validation Steps
+## Validation
 
-Because there is no CI, no linter config, and no test suite, there is nothing to "run" to validate changes. The only validation is:
+There is no CI and no test suite, so run these before submitting changes. All must pass:
 
-1. **Import check** — the library must be importable without errors.
-2. **Consumer bots** — changes are validated when a consumer bot (e.g. MissionAlertBot) installs the library and runs.
+```sh
+ruff format .
+ruff check .
+ty check
+```
+
+Prefer fixing violations over suppressing them. Where a suppression is needed, use a targeted `# noqa: <rule>` or `# ty: ignore[<rule>]`.
+
+Beyond that, changes are validated when a consumer bot (e.g. MissionAlertBot) installs the library and runs.
 
 If you want to verify a change doesn't break imports, you can do:
 
@@ -107,10 +115,10 @@ PTN-Library/
     ├── logger/
     │   ├── __init__.py
     │   ├── logger.py                     # Loguru setup, get_logger(), Logger cog, log level command
-    │   └── InterceptHandler.py           # stdlib logging → loguru bridge
+    │   └── intercept_handler.py          # stdlib logging → loguru bridge
     ├── classes/
     │   ├── __init__.py
-    │   └── ErrorClasses.py               # Custom exception classes
+    │   └── error_classes.py              # Custom exception classes
     ├── enums/
     │   ├── __init__.py
     │   └── booze_enums.py                # CruiseSystemState enum
@@ -166,6 +174,7 @@ A base class for runtime-mutable settings persisted to a TOML file. Consumer bot
 from pathlib import Path
 from ptn_utils.settings import BotSettings
 
+
 class Settings(BotSettings, file_path=Path("/data/settings/settings.toml")):
     wmm_autostart: bool = False
     commandid_stock: int | None = None
@@ -192,7 +201,7 @@ Call `get_logger("bot.module")` to get a bound loguru logger. Call `setup_loggin
 
 ### `ptn_utils/wrapped_bot.py` — WrappedBot
 
-Subclass `discord.py`'s `Bot` with three attributes pre-attached: `bot.get_or_fetch`, `bot.checks`, `bot.error_handler`. In dev mode (`_production=False`), `AllowedMentions.none()` is set by default to prevent accidental pings.
+Subclass `discord.py`'s `Bot` with three attributes pre-attached: `bot.get_or_fetch`, `bot.checks`, `bot.error_handler`. In dev mode (`PRODUCTION=False`), `AllowedMentions.none()` is set by default to prevent accidental pings.
 
 Library cogs are listed in `_LIBRARY_COGS` and loaded in `setup_hook` (skipped if already loaded). `add_cog` is overridden to skip duplicate library cogs unless `override=True`. An `on_ready` listener warns if any library cog is missing (e.g. consumer overrode `setup_hook` without `super()`). To add a new library cog, append it to `_LIBRARY_COGS`.
 
