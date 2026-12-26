@@ -99,7 +99,7 @@ async def _notify_stopped(task: _OngoingTask, stopped_by: User | Member) -> None
     except HTTPException as e:
         if self_stop:
             return
-        logger.debug(f"Could not notify {task.user.name} ({task.user.id}) in channel ({e}), falling back to DM")
+        logger.debug(f"Could not notify {task.user.name} ({task.user.id}) in channel, falling back to DM: {e}")
 
     try:
         await task.user.send(msg)

@@ -17,7 +17,7 @@ PTN-Library (`ptn-utils`) is a shared Python library consumed by multiple PTN Di
 - **Logger** — loguru-based logging setup with per-sink filtering and a `/set_logging_level` slash command.
 - **Pagination** — a `discord.py` `LayoutView` for paginated embeds.
 - **RunningTasks** - tracks long-running commands/blocks (`long_running`, `track_task`) and a `/running_tasks` council command to list and stop them.
-- **ErrorClasses** — custom exception hierarchy (`CustomError`, `GenericError`, `CommandRoleError`, etc.).
+- **ErrorClasses** — custom exception hierarchy (`CustomError`, `SilentError`, `CommandRoleError`, etc.).
 - **Enums** — shared enumerations (e.g. `CruiseSystemState`).
 
 ---

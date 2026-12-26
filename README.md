@@ -181,22 +181,27 @@ await error_handler.on_background_error(BackgroundError("Something went wrong"))
 
 Error routing behaviour:
 
-| Exception type        | User message            | Visibility                    |
-| --------------------- | ----------------------- | ----------------------------- |
-| `GenericError`        | Exception text          | Public                        |
-| `CustomError`         | `err.message`           | Controlled by `err.isprivate` |
-| `AsyncioTimeoutError` | `err.message`           | Controlled by `err.isprivate` |
-| `SilentError`         | None (silent)           | —                             |
-| `CommandChannelError` | Permitted channels list | Ephemeral                     |
-| `CommandRoleError`    | Permitted roles list    | Ephemeral                     |
-| Other                 | Raw error text          | Ephemeral                     |
+| Exception type        | User message                         | Visibility                    | Bot spam               |
+| --------------------- | ------------------------------------ | ----------------------------- | ---------------------- |
+| `CustomError`         | `err.message`                        | Controlled by `err.isprivate` | `err.message`          |
+| `AsyncioTimeoutError` | `err.message`                        | Controlled by `err.isprivate` | `err.message`          |
+| `SilentError`         | None (silent)                        | —                             | Exception text         |
+| `CommandChannelError` | Permitted channels list              | Ephemeral                     | Not reported           |
+| `CommandRoleError`    | Permitted roles list                 | Ephemeral                     | Not reported           |
+| `BackgroundError`     | None (no interaction)                | —                             | `err.message`          |
+| Other check failures, cooldowns, bad arguments | Exception text | Ephemeral                  | Not reported           |
+| Other                 | Generic "Unexpected Error", no details | Ephemeral                   | Error class and text   |
 
-Errors handled by `on_text_command_error` and `on_background_error` are also reported to `CHANNEL_BOTSPAM`.
+Use `CustomError` for messages meant for the user. Apart from `discord.py`'s own user errors, any other exception's text is only shown in bot spam.
+
+Bot spam reports for unexpected errors, crashed task loops and errors raised `from` another exception have the full
+traceback attached as `traceback.txt`, as do `BackgroundError`s that were raised rather than only created. The bot needs
+the Attach Files permission in `CHANNEL_BOTSPAM`, without it the report is sent with no traceback.
 
 Logging: every error is logged at `ERROR`, except unknown text commands (`CommandNotFound`, e.g. when the bot is
 mentioned), which are only logged at `DEBUG` and not reported. A traceback is included for unexpected exceptions, and for
-`CustomError`/`GenericError`/etc. raised `from` another exception (the cause is shown too). Plain user-facing errors
-and role/channel check failures are logged without one. `discord.py`'s `CommandInvokeError` and `HybridCommandError` wrappers
+`CustomError`/`AsyncioTimeoutError`/etc. raised `from` another exception (the cause is shown too). Plain user-facing errors
+and user errors (failed checks, cooldowns, bad arguments) are logged without one. `discord.py`'s `CommandInvokeError` and `HybridCommandError` wrappers
 are unwrapped first, so custom errors raised inside a command are routed as above. Tracebacks include variable values in
 dev only, as they may contain secrets.
 
@@ -211,8 +216,7 @@ Ephemeral only applies to interactions, replies to text commands are always publ
 ```python
 from ptn_utils.classes.error_classes import (
     CustomError,  # Show a custom message to the user; isprivate controls ephemeral
-    GenericError,  # Show the exception text publicly
-    SilentError,  # Swallow silently — no user message
+    SilentError,  # No user message, only reported to bot spam
     AsyncioTimeoutError,  # Timeout with a custom message
     CommandChannelError,  # Raised by Checks on channel mismatch
     CommandRoleError,  # Raised by Checks on role mismatch
@@ -224,9 +228,6 @@ raise CustomError("You don't have permission to do that.")
 
 # CustomError: public
 raise CustomError("Mission posted successfully.", isprivate=False)
-
-# GenericError: shows the str(exception) to the user
-raise GenericError("Database connection failed")
 
 # BackgroundError: no interaction, goes to spam channel only
 raise BackgroundError("WMM sync failed")

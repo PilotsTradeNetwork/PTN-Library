@@ -74,7 +74,9 @@ class WrappedBot(Bot):
             name for klass in type(cog).__mro__ for name, value in vars(klass).items() if isinstance(value, Loop)
         }
         for name in loop_names:
-            loop: Loop[Any] = getattr(cog, name)
+            loop = getattr(cog, name)
+            if not isinstance(loop, Loop):
+                continue  # overridden by a subclass
             if getattr(loop._error, "__func__", None) is not Loop._error:  # pyright: ignore[reportPrivateUsage]
                 logger.debug(f"{cog.__cog_name__}.{name} has a custom error handler, not overriding")
                 continue
