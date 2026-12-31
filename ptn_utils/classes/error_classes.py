@@ -35,10 +35,6 @@ class SilentError(Exception):  # silent error
     pass
 
 
-class GenericError(Exception):  # generic error
-    pass
-
-
 class CustomError(
     Exception
 ):  # an error handler that hides the Exception text from the user, but shows custom text sent from the source instead
